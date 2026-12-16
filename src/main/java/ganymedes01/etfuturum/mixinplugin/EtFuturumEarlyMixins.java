@@ -67,6 +67,7 @@ public class EtFuturumEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoade
 
 		List<String> mixins = new ObjectArrayList<>();
 
+		mixins.add("spawner.MixinTileEntityMobSpawner");
 		mixins.add("cartography.MixinMapData");
         mixins.add("cartography.MixinItemMap");
         mixins.add("cartography.MixinRecipesMapExtending");
@@ -363,6 +364,7 @@ public class EtFuturumEarlyMixins implements IFMLLoadingPlugin, IEarlyMixinLoade
 				mixins.add("sounds.client.MixinBlockStepSounds");
 			}
 			
+			mixins.add("spawner.client.MixinTileEntityMobSpawnerRenderer");
 			mixins.add("client.MixinRendererLivingEntity");
 			mixins.add("items.MixinRenderBiped");
 			mixins.add("items.MixinRenderPlayer");

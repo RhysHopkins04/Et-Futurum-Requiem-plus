@@ -999,18 +999,21 @@ public class ServerEventHandler {
 						}
 
 						if (ConfigFunctions.mobSpawnerEgging && oldBlock == Blocks.mob_spawner && heldStack != null && heldStack.getItem() == Items.spawn_egg) {
-							TileEntityMobSpawner tileEntityMobSpawner = (TileEntityMobSpawner) world.getTileEntity(x, y, z);
+							TileEntity tile = world.getTileEntity(x, y, z);
 							String entityName = EntityList.getStringFromID(heldStack.getItemDamage());
-							if (!entityName.equals(tileEntityMobSpawner.func_145881_a().getEntityNameToSpawn())) {
-								tileEntityMobSpawner.func_145881_a().setEntityName(entityName);
+							if (tile instanceof TileEntityMobSpawner tileEntityMobSpawner && !tile.isInvalid()
+									&& entityName != null && !entityName.isEmpty()
+									&& !entityName.equals(tileEntityMobSpawner.func_145881_a().getEntityNameToSpawn())) {
 								player.swingItem();
 								if (!world.isRemote) {
+									tileEntityMobSpawner.func_145881_a().setEntityName(entityName);
+									tile.markDirty();
+									world.markBlockForUpdate(x, y, z);
+									if (!player.capabilities.isCreativeMode) {
+										heldStack.stackSize--;
+									}
 									event.setResult(Result.ALLOW);
 									event.setCanceled(true);
-								}
-								world.markBlockForUpdate(x, y, z);
-								if (!player.capabilities.isCreativeMode) {
-									heldStack.stackSize--;
 								}
 								return;
 							}

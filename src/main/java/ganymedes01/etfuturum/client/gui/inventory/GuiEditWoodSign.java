@@ -18,6 +18,8 @@ import org.lwjgl.opengl.GL11;
 public class GuiEditWoodSign extends GuiScreen {
     private final TileEntityWoodSign tileSign;
     private final boolean editingBack;
+    private boolean renderingPreview;
+
     private int updateCounter;
     private int editLine;
     private GuiButton doneBtn;
@@ -94,6 +96,22 @@ public class GuiEditWoodSign extends GuiScreen {
         drawDefaultBackground();
         drawCenteredString(fontRendererObj, I18n.format("sign.edit"), width / 2, 40, 16777215);
         GL11.glPushMatrix();
+        try {
+            renderingPreview = true;
+            drawPreview(legacy, parity);
+        } finally {
+            renderingPreview = false;
+            tileSign.lineBeingEdited = -1;
+            GL11.glPopMatrix();
+        }
+        super.drawScreen(mouseX, mouseY, partialTicks);
+    }
+
+    public boolean isRenderingPreview(TileEntityWoodSign sign) {
+        return renderingPreview && tileSign == sign;
+    }
+
+    private void drawPreview(BlockWoodSign legacy, ModernMapParityBlocks parity) {
         GL11.glTranslatef(width / 2, 0.0F, 50.0F);
         float scale = 93.75F;
         GL11.glScalef(-scale, -scale, -scale);
@@ -119,9 +137,6 @@ public class GuiEditWoodSign extends GuiScreen {
         tileSign.setEditingBack(editingBack);
         if (updateCounter / 6 % 2 == 0) tileSign.lineBeingEdited = editLine;
         TileEntityRendererDispatcher.instance.renderTileEntityAt(tileSign, -0.5D, -0.75D, -0.5D, 0.0F);
-        tileSign.lineBeingEdited = -1;
-        GL11.glPopMatrix();
-        super.drawScreen(mouseX, mouseY, partialTicks);
     }
 
     private static float wallYaw(int meta) {

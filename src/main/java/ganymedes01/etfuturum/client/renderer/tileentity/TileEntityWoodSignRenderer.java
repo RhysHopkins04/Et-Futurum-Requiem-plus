@@ -5,6 +5,7 @@ import ganymedes01.etfuturum.client.gui.inventory.GuiEditWoodSign;
 import ganymedes01.etfuturum.tileentities.TileEntityWoodSign;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.FontRenderer;
+import net.minecraft.client.gui.GuiScreen;
 import net.minecraft.client.model.ModelSign;
 import net.minecraft.client.renderer.tileentity.TileEntitySpecialRenderer;
 import net.minecraft.init.Blocks;
@@ -62,7 +63,8 @@ public class TileEntityWoodSignRenderer extends TileEntitySpecialRenderer {
         GL11.glNormal3f(0.0F, 0.0F, -textScale);
         GL11.glDepthMask(false);
 
-        boolean editor = Minecraft.getMinecraft().currentScreen instanceof GuiEditWoodSign;
+        GuiScreen screen = Minecraft.getMinecraft().currentScreen;
+        boolean editor = screen instanceof GuiEditWoodSign && ((GuiEditWoodSign) screen).isRenderingPreview(sign);
         if (editor) GL11.glDisable(GL11.GL_DEPTH_TEST);
 
         // 0.07 * modelScale was the original vanilla-derived EFR front plane. Expressing it after

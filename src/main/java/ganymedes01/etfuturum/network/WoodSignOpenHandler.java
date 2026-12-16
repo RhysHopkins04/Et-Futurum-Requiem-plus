@@ -18,28 +18,37 @@ public class WoodSignOpenHandler implements IMessageHandler<WoodSignOpenMessage,
 	@SideOnly(Side.CLIENT)
 	@Override
 	public IMessage onMessage(WoodSignOpenMessage message, MessageContext ctx) {
-		Minecraft client = Minecraft.getMinecraft();
-		NetHandlerPlayClient owner = ctx.getClientHandler();
-		WorldClient world = client.theWorld;
-		// A multiplayer packet can arrive while the HUD is being drawn.
-		client.func_152344_a(() -> {
-			if (world == null || client.theWorld != world || client.getNetHandler() != owner) return;
-			if (!world.blockExists(message.tileX, message.tileY, message.tileZ)) return;
-			TileEntity tileEntity = world.getTileEntity(message.tileX, message.tileY, message.tileZ);
-
-			if (!(tileEntity instanceof TileEntityWoodSign)) {
-				tileEntity = new TileEntityWoodSign();
-				tileEntity.blockType = Block.getBlockById(message.id);
-				tileEntity.setWorldObj(world);
-				tileEntity.xCoord = message.tileX;
-				tileEntity.yCoord = message.tileY;
-				tileEntity.zCoord = message.tileZ;
-			}
-
-			tileEntity.markDirty();
-
-			client.displayGuiScreen(new GuiEditWoodSign((TileEntityWoodSign) tileEntity, message.back));
-		});
+		Client.open(message, ctx);
 		return null;
+	}
+
+	// Forge constructs the handler on both sides. Keep the generated lambda
+	// and its client-only parameter types off the class the server loads.
+	@SideOnly(Side.CLIENT)
+	private static final class Client {
+		private static void open(WoodSignOpenMessage message, MessageContext ctx) {
+			Minecraft client = Minecraft.getMinecraft();
+			NetHandlerPlayClient owner = ctx.getClientHandler();
+			WorldClient world = client.theWorld;
+			// A multiplayer packet can arrive while the HUD is being drawn.
+			client.func_152344_a(() -> {
+				if (world == null || client.theWorld != world || client.getNetHandler() != owner) return;
+				if (!world.blockExists(message.tileX, message.tileY, message.tileZ)) return;
+				TileEntity tileEntity = world.getTileEntity(message.tileX, message.tileY, message.tileZ);
+
+				if (!(tileEntity instanceof TileEntityWoodSign)) {
+					tileEntity = new TileEntityWoodSign();
+					tileEntity.blockType = Block.getBlockById(message.id);
+					tileEntity.setWorldObj(world);
+					tileEntity.xCoord = message.tileX;
+					tileEntity.yCoord = message.tileY;
+					tileEntity.zCoord = message.tileZ;
+				}
+
+				tileEntity.markDirty();
+
+				client.displayGuiScreen(new GuiEditWoodSign((TileEntityWoodSign) tileEntity, message.back));
+			});
+		}
 	}
 }

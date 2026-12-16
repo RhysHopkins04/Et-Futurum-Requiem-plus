@@ -440,7 +440,7 @@ for expected in (
 sign_handler = (ROOT / "src/main/java/ganymedes01/etfuturum/network/WoodSignOpenHandler.java").read_text(encoding="utf-8")
 for expected in (
     'new GuiEditWoodSign((TileEntityWoodSign) tileEntity, message.back)',
-    'C12 packet flow while now also understanding parity models',
+    'Client.open(message, ctx)',
 ):
     if expected not in sign_handler:
         failures.append("fidelity-pass-12 parity sign editor routing invariant missing: " + expected)

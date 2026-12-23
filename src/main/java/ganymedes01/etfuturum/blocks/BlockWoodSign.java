@@ -206,11 +206,21 @@ public class BlockWoodSign extends BlockSign {
         EtFuturum.networkWrapper.sendTo(new WoodSignOpenMessage(sign, Block.getIdFromBlock(block), back), player);
     }
 
-    private static boolean isBackSide(EntityPlayer player, int x, int z, int blockMeta, boolean standing) {
+    public static float yaw(int meta, boolean standing) {
+        if (standing) return (meta & 15) * 22.5F;
+        switch (meta) {
+            case 2: return 180.0F;
+            case 4: return 90.0F;
+            case 5: return -90.0F;
+            default: return 0.0F;
+        }
+    }
+
+    public static boolean isBackSide(EntityPlayer player, int x, int z, int blockMeta, boolean standing) {
         double fx;
         double fz;
         if (standing) {
-            double yaw = Math.toRadians((blockMeta & 15) * 22.5D);
+            double yaw = Math.toRadians(yaw(blockMeta, true));
             fx = -Math.sin(yaw);
             fz = Math.cos(yaw);
         } else {

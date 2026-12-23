@@ -1,6 +1,7 @@
 package ganymedes01.etfuturum.client.renderer.tileentity;
 
 import ganymedes01.etfuturum.ModernMapParityBlocks;
+import ganymedes01.etfuturum.blocks.BlockWoodSign;
 import ganymedes01.etfuturum.client.model.ModernJsonModelBridge;
 import ganymedes01.etfuturum.client.model.ModernJsonModelBridge.Model;
 import ganymedes01.etfuturum.client.model.ModernJsonModelBridge.Quad;
@@ -36,30 +37,37 @@ public final class TileEntityModernParityRenderer {
             boolean hanging = parity.getStyle() == ModernMapParityBlocks.Style.HANGING_SIGN;
             if (!hanging && parity.getStyle() != ModernMapParityBlocks.Style.SIGN) return;
 
-            int meta = tile.getBlockMetadata() & 15;
+            int meta = tile.hasWorldObj() ? tile.getWorldObj().getBlockMetadata(tile.xCoord, tile.yCoord, tile.zCoord) & 15
+                    : tile.getBlockMetadata() & 15;
             boolean hangingWallIdentity = hanging && parity.getRegistryName().endsWith("_wall_hanging_sign");
             boolean hangingWallForm = hanging && (hangingWallIdentity || (!hangingWallIdentity && meta >= 8));
-            float stateYaw = hanging && !hangingWallIdentity ? hangingYaw(meta) : wallYaw(meta);
+            boolean wallSign = !hanging && (parity == ModernMapParityBlocks.PALE_OAK_WALL_SIGN
+                    || tile.hasWorldObj() && ModernMapParityBlocks.isPaleOakWallSign(tile.getWorldObj(), tile.xCoord, tile.yCoord, tile.zCoord, meta));
+            float stateYaw = hanging ? (hangingWallIdentity ? BlockWoodSign.yaw(meta, false) : hangingYaw(meta))
+                    : BlockWoodSign.yaw(meta, !wallSign);
             boolean nativeEditorPreview = (Minecraft.getMinecraft().currentScreen instanceof GuiEditSign
                     || Minecraft.getMinecraft().currentScreen instanceof GuiEditWoodSign)
                     && Math.abs(x + 0.5D) < 1.0E-4D
                     && Math.abs(y + 0.75D) < 1.0E-4D
                     && Math.abs(z + 0.5D) < 1.0E-4D;
 
-            if (nativeEditorPreview) renderEditorPreview(parity, meta, stateYaw, x, y, z);
+            if (nativeEditorPreview) renderEditorPreview(wallSign ? ModernMapParityBlocks.PALE_OAK_WALL_SIGN : parity,
+                    meta, hanging ? stateYaw : 0.0F, x, y, z);
 
             ModernMapParityBlocks.ParitySignTileEntity sign = (ModernMapParityBlocks.ParitySignTileEntity) tile;
             FontRenderer font = func_147498_b();
             GL11.glPushMatrix();
-            GL11.glTranslatef((float) x + 0.5F, (float) y + (hanging ? 0.3125F : 0.625F), (float) z + 0.5F);
+            GL11.glTranslatef((float) x + 0.5F, (float) y + (hanging ? 0.3125F : wallSign ? 0.53125F : 0.625F), (float) z + 0.5F);
 
             // The JSON bridge rotates ceiling hanging-sign geometry in block coordinates. OpenGL's
             // positive Y rotation is opposite that convention, so the text must use -yaw on the
             // ceiling forms. N/S masked the old error because +/-180 are identical; E/W exposed it.
-            float worldYaw = hanging && !hangingWallForm ? -stateYaw : stateYaw;
-            GL11.glRotatef(nativeEditorPreview ? -stateYaw : worldYaw, 0.0F, 1.0F, 0.0F);
+            float worldYaw = hangingWallForm ? stateYaw : -stateYaw;
+            float previewYaw = hanging ? -stateYaw : 0.0F;
+            GL11.glRotatef(nativeEditorPreview ? previewYaw : worldYaw, 0.0F, 1.0F, 0.0F);
+            if (wallSign) GL11.glTranslatef(0.0F, 0.0F, -0.4375F);
 
-            float textOffset = hanging ? 0.078F : -0.050F;
+            float textOffset = hanging ? 0.078F : 0.050F;
             float scale = 0.015625F * (hanging ? 0.9F : 0.6666667F);
             int lineHeight = hanging ? 9 : 10;
             int textCenter = 4 * lineHeight / 2;
@@ -115,15 +123,8 @@ public final class TileEntityModernParityRenderer {
             return r << 16 | g << 8 | b;
         }
 
-        private static float wallYaw(int meta) {
-            if (meta == 2) return 180.0F;
-            if (meta == 4) return 90.0F;
-            if (meta == 5) return -90.0F;
-            return 0.0F;
-        }
-
         private static float hangingYaw(int meta) {
-            if (meta >= 8 && meta <= 11) return wallYaw(2 + (meta - 8));
+            if (meta >= 8 && meta <= 11) return BlockWoodSign.yaw(2 + (meta - 8), false);
             return ((meta >> 1) & 3) * 90.0F;
         }
 
@@ -133,7 +134,9 @@ public final class TileEntityModernParityRenderer {
             Model model;
             boolean hanging = parity.getStyle() == ModernMapParityBlocks.Style.HANGING_SIGN;
             boolean hangingWallIdentity = hanging && parity.getRegistryName().endsWith("_wall_hanging_sign");
-            if (hanging && !hangingWallIdentity && meta < 8) {
+            if (!hanging) {
+                model = prepared.block;
+            } else if (!hangingWallIdentity && meta < 8) {
                 int attachment = meta & 1;
                 model = prepared.facingModels[attachment] != null ? prepared.facingModels[attachment] : prepared.block;
             } else if ((hanging && !hangingWallIdentity && meta >= 8 && meta <= 11) || (meta >= 2 && meta <= 5)) {

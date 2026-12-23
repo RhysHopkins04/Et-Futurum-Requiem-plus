@@ -30,21 +30,18 @@ public class TileEntityWoodSignRenderer extends TileEntitySpecialRenderer {
 
         GL11.glPushMatrix();
         float modelScale = 0.6666667F;
-        float yaw;
-
-        if (standing) {
-            GL11.glTranslatef((float) x + 0.5F, (float) y + 0.75F * modelScale, (float) z + 0.5F);
-            yaw = tile.getBlockMetadata() * 360.0F / 16.0F;
-            GL11.glRotatef(-yaw, 0.0F, 1.0F, 0.0F);
-            model.signStick.showModel = true;
-        } else {
-            int meta = tile.getBlockMetadata();
-            yaw = wallYaw(meta);
-            GL11.glTranslatef((float) x + 0.5F, (float) y + 0.75F * modelScale, (float) z + 0.5F);
-            GL11.glRotatef(-yaw, 0.0F, 1.0F, 0.0F);
-            GL11.glTranslatef(0.0F, -0.3125F, -0.4375F);
-            model.signStick.showModel = false;
+        GuiScreen screen = Minecraft.getMinecraft().currentScreen;
+        boolean editor = screen instanceof GuiEditWoodSign && ((GuiEditWoodSign) screen).isRenderingPreview(sign);
+        GL11.glTranslatef((float) x + 0.5F, (float) y + 0.75F * modelScale, (float) z + 0.5F);
+        // Use the same live state as the selection box. A tile created before the
+        // placement update can still have the previous block's metadata cached.
+        if (!editor) {
+            int meta = tile.hasWorldObj() ? tile.getWorldObj().getBlockMetadata(tile.xCoord, tile.yCoord, tile.zCoord)
+                    : tile.getBlockMetadata();
+            GL11.glRotatef(-BlockWoodSign.yaw(meta, standing), 0.0F, 1.0F, 0.0F);
         }
+        if (!standing) GL11.glTranslatef(0.0F, -0.3125F, -0.4375F);
+        model.signStick.showModel = standing;
 
         // Literal 1.7 oak signs keep the vanilla entity texture; EFR wood variants retain
         // their existing per-wood sign texture path.
@@ -63,8 +60,6 @@ public class TileEntityWoodSignRenderer extends TileEntitySpecialRenderer {
         GL11.glNormal3f(0.0F, 0.0F, -textScale);
         GL11.glDepthMask(false);
 
-        GuiScreen screen = Minecraft.getMinecraft().currentScreen;
-        boolean editor = screen instanceof GuiEditWoodSign && ((GuiEditWoodSign) screen).isRenderingPreview(sign);
         if (editor) GL11.glDisable(GL11.GL_DEPTH_TEST);
 
         // 0.07 * modelScale was the original vanilla-derived EFR front plane. Expressing it after
@@ -113,12 +108,5 @@ public class TileEntityWoodSignRenderer extends TileEntitySpecialRenderer {
         int g = (int) (((colour >> 8) & 255) * 0.4F);
         int b = (int) ((colour & 255) * 0.4F);
         return r << 16 | g << 8 | b;
-    }
-
-    private static float wallYaw(int meta) {
-        if (meta == 2) return 180.0F;
-        if (meta == 4) return 90.0F;
-        if (meta == 5) return -90.0F;
-        return 0.0F;
     }
 }

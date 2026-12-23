@@ -91,6 +91,7 @@ public final class EarthImportProbe {
             LoomProbe.run(world,false);
             ScholarlyWorkstationsProbe.run(world,false);
             CartographyComposterProbe.run(world,false);
+            WoodSignProbe.run(world);
             SmithingCrafterProbe.run(world,false);
             IronChestShulkerProbe.run(world);
             check(ConfigWorld.extendedWorldHeight && world.getHeight()==384 && world.getActualHeight()==384,"height contract");

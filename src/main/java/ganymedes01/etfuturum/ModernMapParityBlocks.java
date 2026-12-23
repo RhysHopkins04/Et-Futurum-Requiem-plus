@@ -11,10 +11,12 @@ import ganymedes01.etfuturum.blocks.BaseDoor;
 import ganymedes01.etfuturum.blocks.BaseSlab;
 import ganymedes01.etfuturum.blocks.BaseStairs;
 import ganymedes01.etfuturum.blocks.BaseTrapdoor;
+import ganymedes01.etfuturum.blocks.BlockWoodSign;
 import ganymedes01.etfuturum.blocks.IDegradable;
 import ganymedes01.etfuturum.blocks.ModernWallState;
 import ganymedes01.etfuturum.blocks.itemblocks.BaseSlabItemBlock;
 import ganymedes01.etfuturum.blocks.itemblocks.ItemBlockNewDoor;
+import ganymedes01.etfuturum.blocks.itemblocks.ItemBlockSign;
 import ganymedes01.etfuturum.lib.RenderIDs;
 import ganymedes01.etfuturum.core.utils.IChestPairingState;
 import ganymedes01.etfuturum.core.utils.ModernChestPairing;
@@ -663,6 +665,8 @@ public enum ModernMapParityBlocks {
                 GameRegistry.registerBlock(entry.block, (Class<? extends ItemBlock>) null, name);
             } else if ("torchflower".equals(name)) {
                 GameRegistry.registerBlock(entry.block, ParityTorchflowerItemBlock.class, name);
+            } else if (entry.style == Style.SIGN) {
+                GameRegistry.registerBlock(entry.block, ItemBlockSign.class, name);
             } else if (entry == PALE_HANGING_MOSS) {
                 GameRegistry.registerBlock(entry.block, ParityPaleHangingMossItemBlock.class, name);
             } else if (entry == KELP || entry == SEAGRASS || entry == TALL_SEAGRASS || entry == SEA_PICKLE || entry.isCoralItemIdentity()) {
@@ -1098,11 +1102,31 @@ public enum ModernMapParityBlocks {
 
     /** Text storage for the modern sign/hanging-sign compatibility families. */
     public static final class ParitySignTileEntity extends TileEntityWoodSign {
-        // The shared TileEntityWoodSign compatibility layer keeps signs re-editable until waxed.
-        @Override
-        public boolean func_145914_a() {
-            return super.func_145914_a();
+        // X51 and earlier also used pale_oak_sign metadata 2..5 for wall placements.
+        // Keep that interpretation only for old EFR saves, never for newly placed rotations.
+        private boolean legacyLayout;
+
+        @Override public void readFromNBT(NBTTagCompound tag) {
+            super.readFromNBT(tag);
+            boolean oldLayout = legacyLayout;
+            legacyLayout = tag.hasKey("BackText1") && !tag.getBoolean("SeparateWallSign");
+            if (legacyLayout != oldLayout && worldObj != null && worldObj.isRemote && getBlockType() == PALE_OAK_SIGN.get()) {
+                worldObj.markBlockForUpdate(xCoord, yCoord, zCoord);
+            }
         }
+
+        @Override public void writeToNBT(NBTTagCompound tag) {
+            super.writeToNBT(tag);
+            if (!legacyLayout && hasWorldObj() && getBlockType() == PALE_OAK_SIGN.get()) tag.setBoolean("SeparateWallSign", true);
+        }
+    }
+
+    public static boolean isPaleOakWallSign(IBlockAccess world, int x, int y, int z, int meta) {
+        Block block = world.getBlock(x, y, z);
+        if (block == PALE_OAK_WALL_SIGN.get()) return true;
+        if (block != PALE_OAK_SIGN.get() || meta < 2 || meta > 5) return false;
+        TileEntity tile = world.getTileEntity(x, y, z);
+        return tile instanceof ParitySignTileEntity && ((ParitySignTileEntity) tile).legacyLayout;
     }
 
     /**
@@ -3350,11 +3374,11 @@ public enum ModernMapParityBlocks {
             }
             if (isSign()) {
                 int meta = world.getBlockMetadata(x, y, z) & 15;
-                boolean wall = isWallSignIdentity() || (meta >= 2 && meta <= 5);
+                boolean wall = isPaleOakWallSign(world, x, y, z, meta);
                 if (!wall) {
-                    setBlockBounds(0.0F, 0.0F, 0.43F, 1.0F, 0.875F, 0.57F);
+                    setBlockBounds(0.25F, 0.0F, 0.25F, 0.75F, 1.0F, 0.75F);
                 } else {
-                    setWallSignBounds(meta, 0.25F, 0.875F, 0.125F);
+                    setWallSignBounds(meta, 0.28125F, 0.78125F, 0.125F);
                 }
                 return;
             }
@@ -3539,6 +3563,7 @@ public enum ModernMapParityBlocks {
 
         @Override
         public Item getItemDropped(int meta, Random random, int fortune) {
+            if (isSign()) return Item.getItemFromBlock(PALE_OAK_SIGN.get());
             if ((isKelp() || isKelpPlant()) && KELP.get()!=null) return Item.getItemFromBlock(KELP.get());
             if (isTorchflowerCrop()) return ModernVegetationItems.getTorchflowerSeeds();
             if (isPitcherCrop()) return null; // Pass 37 uses age/half-aware getDrops below.
@@ -3555,6 +3580,7 @@ public enum ModernMapParityBlocks {
 
         @Override
         public ItemStack getPickBlock(MovingObjectPosition target, World world, int x, int y, int z, EntityPlayer player) {
+            if (isSign()) return new ItemStack(PALE_OAK_SIGN.get());
             if (isKelp() || isKelpPlant()) return new ItemStack(KELP.get());
             if (isPitcherCrop() && ModernVegetationItems.getPitcherPod() != null)
                 return new ItemStack(ModernVegetationItems.getPitcherPod());
@@ -3656,8 +3682,7 @@ public enum ModernMapParityBlocks {
             if (isScaffolding()) return computeScaffoldingMeta(world, x, y, z);
             if (isSign()) {
                 if (isWallSignIdentity()) return side >= 2 && side <= 5 ? side : 3;
-                // One obtainable sign item may visually resolve standing or wall placement.
-                return side >= 2 && side <= 5 ? side : 0;
+                return meta & 15;
             }
             if (isHangingSign()) {
                 if (isWallSignIdentity()) return side >= 2 && side <= 5 ? side : 3;
@@ -4477,13 +4502,7 @@ public enum ModernMapParityBlocks {
                     }
                 }
             } else {
-                // Ordinary parity signs render their established front plane on local -Z.
-                switch (meta) {
-                    case 2: fx = 0.0D; fz = 1.0D; break;
-                    case 4: fx = -1.0D; fz = 0.0D; break;
-                    case 5: fx = 1.0D; fz = 0.0D; break;
-                    default: fx = 0.0D; fz = -1.0D; break;
-                }
+                return BlockWoodSign.isBackSide(player, x, z, meta, !isPaleOakWallSign(player.worldObj, x, y, z, meta));
             }
             double dx = player.posX - (x + 0.5D);
             double dz = player.posZ - (z + 0.5D);
@@ -4988,6 +5007,7 @@ public enum ModernMapParityBlocks {
 
         @Override
         public boolean getBlocksMovement(IBlockAccess world, int x, int y, int z) {
+            if (isSign()) return true;
             if (isFenceGate()) return (world.getBlockMetadata(x, y, z) & 4) != 0;
             return super.getBlocksMovement(world, x, y, z);
         }
@@ -5067,6 +5087,17 @@ public enum ModernMapParityBlocks {
 
         @Override
         public void onNeighborBlockChange(World world, int x, int y, int z, Block neighbor) {
+            if (isSign()) {
+                if (world.isRemote) return;
+                int meta = world.getBlockMetadata(x, y, z);
+                ForgeDirection face = isPaleOakWallSign(world, x, y, z, meta)
+                        ? ForgeDirection.getOrientation(normaliseHorizontalSide(meta)) : ForgeDirection.UP;
+                if (!world.getBlock(x - face.offsetX, y - face.offsetY, z - face.offsetZ).getMaterial().isSolid()) {
+                    dropBlockAsItem(world, x, y, z, meta, 0);
+                    world.setBlockToAir(x, y, z);
+                }
+                return;
+            }
             if(isCrafter()) { TileEntity tile=world.getTileEntity(x,y,z);if(tile instanceof ParityCrafterStateTileEntity)((ParityCrafterStateTileEntity)tile).powerChanged();return; }
             if (!world.isRemote && containsWater(world,x,y,z)) world.scheduleBlockUpdate(x,y,z,this,5);
             if (isMultiface()) {
@@ -5950,7 +5981,7 @@ public enum ModernMapParityBlocks {
         }
 
         @Override public AxisAlignedBB getCollisionBoundingBoxFromPool(World world, int x, int y, int z) {
-            if (isLectern() || isGrindstone() || isSegmentedGroundDecal() || isScaffolding() || isPaleOakButton()) return null;
+            if (isSign() || isLectern() || isGrindstone() || isSegmentedGroundDecal() || isScaffolding() || isPaleOakButton()) return null;
             if (isPaleMossCarpet()) {
                 TileEntity tile = world.getTileEntity(x, y, z);
                 if (tile instanceof ParityPaleMossCarpetTileEntity

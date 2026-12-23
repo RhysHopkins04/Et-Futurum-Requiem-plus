@@ -5,6 +5,7 @@ import cpw.mods.fml.common.network.simpleimpl.IMessageHandler;
 import cpw.mods.fml.common.network.simpleimpl.MessageContext;
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
+import ganymedes01.etfuturum.ModernMapParityBlocks;
 import ganymedes01.etfuturum.client.gui.inventory.GuiEditWoodSign;
 import ganymedes01.etfuturum.tileentities.TileEntityWoodSign;
 import net.minecraft.block.Block;
@@ -36,16 +37,18 @@ public class WoodSignOpenHandler implements IMessageHandler<WoodSignOpenMessage,
 				if (!world.blockExists(message.tileX, message.tileY, message.tileZ)) return;
 				TileEntity tileEntity = world.getTileEntity(message.tileX, message.tileY, message.tileZ);
 
-				if (!(tileEntity instanceof TileEntityWoodSign)) {
-					tileEntity = new TileEntityWoodSign();
-					tileEntity.blockType = Block.getBlockById(message.id);
+				// The editor packet can arrive before the block change. Use the right
+				// renderer for the detached preview and never mark a stale world tile dirty.
+				Block block = Block.getBlockById(message.id);
+				if (!(tileEntity instanceof TileEntityWoodSign) || tileEntity.getBlockType() != block) {
+					tileEntity = ModernMapParityBlocks.fromBlock(block) != null
+							? new ModernMapParityBlocks.ParitySignTileEntity() : new TileEntityWoodSign();
+					tileEntity.blockType = block;
 					tileEntity.setWorldObj(world);
 					tileEntity.xCoord = message.tileX;
 					tileEntity.yCoord = message.tileY;
 					tileEntity.zCoord = message.tileZ;
 				}
-
-				tileEntity.markDirty();
 
 				client.displayGuiScreen(new GuiEditWoodSign((TileEntityWoodSign) tileEntity, message.back));
 			});

@@ -297,7 +297,7 @@ for expected in (
     'final float thirteen = 13.0F / 16.0F;',
     'world.getBlockMetadata(x, y, z) & 3',
     'int amountBits = world.getBlockMetadata(x, y, z) & 12;',
-    'if (isLectern() || isGrindstone() || isSegmentedGroundDecal() || isScaffolding() || isPaleOakButton()) return null;',
+    'if (isSign() || isLectern() || isGrindstone() || isSegmentedGroundDecal() || isScaffolding() || isPaleOakButton()) return null;',
     'style == ModernMapParityBlocks.Style.SHELF',
     'String amountProperty = "wildflowers".equals(registryName) ? "flower_amount" : "segment_amount";',
     'prepared.facingModels[(amount - 1) * 4 + facing] = loadBlockStateModel(entry, state);',
@@ -407,7 +407,7 @@ for expected in (
     'private static final int COOK_TIME = ganymedes01.etfuturum.recipes.CampfireRecipes.COOK_TIME;',
     'private final ItemStack[] cookingItems = new ItemStack[4];',
     'if (isCandle()) return (meta & 4) != 0 ? ((meta & 3) + 1) * 3 : 0;',
-    'if (isCampfire()) return (meta & 4) != 0 ? (isSoulCampfire() ? 10 : 15) : 0;',
+    'if (isCampfire()) return (meta & 12) == 4 ? (isSoulCampfire() ? 10 : 15) : 0;',
     'if (isCandle() || isTurtleEgg()) return (meta & 3) + 1;',
     'private int computeScaffoldingMeta(IBlockAccess world, int x, int y, int z)',
     'return !isScaffolding() && super.isLadder(world, x, y, z, entity);',
@@ -528,7 +528,7 @@ for expected in (
 # P014 sign-face correction: modern hanging signs use a narrower 60px text area and
 # a larger 0.9 text scale; both sign families need their text safely in front of the board.
 for expected in (
-    "hanging ? 0.078F : -0.050F",
+    "hanging ? 0.078F : 0.050F",
     "0.015625F * (hanging ? 0.9F : 0.6666667F)",
     "int lineHeight = hanging ? 9 : 10;",
 ):
@@ -546,7 +546,7 @@ for expected in (
 # P015 hanging-sign correction: text must sit on the visible front face and non-wall hanging
 # signs must retain both attachment type and player-facing orientation instead of staying N/S.
 for expected in (
-    "hanging ? 0.078F : -0.050F",
+    "hanging ? 0.078F : 0.050F",
     "private static float hangingYaw(int meta)",
     "return ((meta >> 1) & 3) * 90.0F;",
 ):
@@ -576,7 +576,7 @@ wood_sign_te = WOOD_SIGN_TE.read_text(encoding="utf-8")
 sign_update = SIGN_UPDATE.read_text(encoding="utf-8")
 mod_items = MOD_ITEMS.read_text(encoding="utf-8")
 for expected in (
-    "float worldYaw = hanging && !hangingWallForm ? -stateYaw : stateYaw;",
+    "float worldYaw = hangingWallForm ? stateYaw : -stateYaw;",
     "renderTextFace(font, sign, false",
     "renderTextFace(font, sign, true",
     "sign.isEditingBack()",

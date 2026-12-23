@@ -10,6 +10,7 @@ import ganymedes01.etfuturum.ModernMapParityBlocks;
 import ganymedes01.etfuturum.ModernPotterySherds;
 import ganymedes01.etfuturum.Tags;
 import ganymedes01.etfuturum.blocks.ModernWallState;
+import ganymedes01.etfuturum.blocks.BlockWoodSign;
 import ganymedes01.etfuturum.blocks.BlockModernSapling;
 import ganymedes01.etfuturum.core.utils.IModernCommandBlockState;
 import ganymedes01.etfuturum.client.ModernAssetResourcePack;
@@ -50,7 +51,9 @@ public final class ModernJsonModelBridge {
 
     public static synchronized PreparedModels prepare(ModernMapParityBlocks entry, IIconRegister register) {
         String name = entry.getRegistryName();
-        PreparedModels prepared = CACHE.get(name);
+        // The generated sign board is available even during the bootstrap stitch.
+        // Retry its item JSON after AssetDirector loads instead of keeping a board as the item icon.
+        PreparedModels prepared = entry.getStyle() == ModernMapParityBlocks.Style.SIGN ? null : CACHE.get(name);
 
         if (prepared == null) {
             PreparedModels candidate = new PreparedModels();
@@ -58,7 +61,9 @@ public final class ModernJsonModelBridge {
             boolean itemSourceReady = false;
 
             try {
-                candidate.block = loadBlockStateModel(entry);
+                // Sign geometry is entity-based and does not require a blockstate JSON.
+                candidate.block = entry.getStyle() == ModernMapParityBlocks.Style.SIGN
+                        ? Model.empty() : loadBlockStateModel(entry);
                 candidate.block = applySpecialBlockVisual(entry, candidate.block);
                 prepareDynamicBlockModels(entry, candidate);
                 blockSourceReady = true;
@@ -354,6 +359,9 @@ public final class ModernJsonModelBridge {
         }
         if (style == ModernMapParityBlocks.Style.SIGN) {
             int state = world.getBlockMetadata(x, y, z) & 15;
+            if (ModernMapParityBlocks.isPaleOakWallSign(world, x, y, z, state)) {
+                models = get(ModernMapParityBlocks.PALE_OAK_WALL_SIGN);
+            }
             Model oriented = models.facingModels[state];
             if (oriented != null) return oriented;
         }
@@ -1352,12 +1360,14 @@ public final class ModernJsonModelBridge {
             }
         }
         if (style == ModernMapParityBlocks.Style.SIGN) {
-            boolean wallIdentity = entry.getRegistryName().endsWith("_wall_sign");
-            prepared.facingModels[0] = signModel(entry, wallIdentity);
-            for (int side = 2; side <= 5; side++) {
-                Model wall = signModel(entry, true);
-                rotatePlacementModel(wall, side);
-                prepared.facingModels[side] = wall;
+            boolean wall = entry == ModernMapParityBlocks.PALE_OAK_WALL_SIGN;
+            for (int meta = wall ? 2 : 0; meta <= (wall ? 5 : 15); meta++) {
+                Model model = signModel(entry, wall);
+                double angle = Math.toRadians(BlockWoodSign.yaw(meta, !wall));
+                for (Quad quad : model.quads) {
+                    for (Vertex vertex : quad.vertices) rotateAroundCenter(vertex, 'y', angle);
+                }
+                prepared.facingModels[meta] = model;
             }
         }
         if (style == ModernMapParityBlocks.Style.HANGING_SIGN) {
@@ -1507,9 +1517,13 @@ public final class ModernJsonModelBridge {
         String texture = "minecraft:entity/signs/" + wood;
         Model out = new Model();
         // SignBlockEntityRenderer uses a 24x12x2 board scaled by 2/3 => exactly 16x8x4/3.
-        addModelBoxUv(out, 0, 6, 7.333, 16, 14, 8.667, 0, 0, 64, 32, texture, 24, 12, 2);
+        // Local +Z is the text face. A south-facing wall sign sits against the north edge.
+        double centerZ = wall ? 1.0D : 8.0D;
+        double centerY = wall ? 8.5D : 10.0D;
+        addModelBoxUv(out, 0, centerY - 4, centerZ - 2.0D / 3, 16, centerY + 4, centerZ + 2.0D / 3,
+                0, 0, 64, 32, texture, 24, 12, 2);
         if (!wall) {
-            addModelBoxUv(out, 7.333, 0, 7.333, 8.667, 9.333, 8.667, 0, 14, 64, 32, texture, 2, 14, 2);
+            addModelBoxUv(out, 7.333, 0, 7.333, 8.667, 6, 8.667, 0, 14, 64, 32, texture, 2, 14, 2);
         }
         return out;
     }

@@ -99,7 +99,7 @@ public class CommonProxy implements IGuiHandler {
 		if (ModBlocks.BLAST_FURNACE.isEnabled()) {
 			GameRegistry.registerTileEntity(TileEntityBlastFurnace.class, Utils.getUnlocalisedName("blast_furnace"));
 		}
-		if (ConfigBlocksItems.enableVanillaSigns) {
+		if (ConfigBlocksItems.enableVanillaSigns || ConfigBlocksItems.enableNewSigns) {
 			GameRegistry.registerTileEntity(TileEntityWoodSign.class, Utils.getUnlocalisedName("sign"));
 		}
 		if (ModBlocks.SCULK_CATALYST.isEnabled()) {

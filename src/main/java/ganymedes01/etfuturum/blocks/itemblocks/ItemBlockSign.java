@@ -1,6 +1,9 @@
 package ganymedes01.etfuturum.blocks.itemblocks;
 
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
 import ganymedes01.etfuturum.EtFuturum;
+import ganymedes01.etfuturum.ModernMapParityBlocks;
 import ganymedes01.etfuturum.blocks.BlockWoodSign;
 import ganymedes01.etfuturum.configuration.configs.ConfigSounds;
 import ganymedes01.etfuturum.network.WoodSignOpenMessage;
@@ -8,82 +11,75 @@ import ganymedes01.etfuturum.tileentities.TileEntityWoodSign;
 import net.minecraft.block.Block;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.entity.player.EntityPlayerMP;
-import net.minecraft.init.Blocks;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
+import net.minecraft.tileentity.TileEntity;
 import net.minecraft.util.MathHelper;
 import net.minecraft.world.World;
+import net.minecraftforge.common.util.ForgeDirection;
 
 public class ItemBlockSign extends ItemBlock {
 	public ItemBlockSign(Block sign) {
 		super(sign);
-		if (!(sign instanceof BlockWoodSign)) {
-			throw new IllegalArgumentException("ItemBlockSign block must be instance of BlockWoodSign!");
+		if (!(sign instanceof BlockWoodSign) && sign != ModernMapParityBlocks.PALE_OAK_SIGN.get()
+				&& sign != ModernMapParityBlocks.PALE_OAK_WALL_SIGN.get()) {
+			throw new IllegalArgumentException("Expected a wooden sign");
 		}
 	}
 
+	// PlayerControllerMP checks this before it even sends the placement packet.
 	@Override
-	public boolean onItemUse(ItemStack itemStack, EntityPlayer player, World world, int x, int y, int z, int p_77648_7_, float p_77648_8_, float p_77648_9_, float p_77648_10_) {
+	@SideOnly(Side.CLIENT)
+	public boolean func_150936_a(World world, int x, int y, int z, int side, EntityPlayer player, ItemStack stack) {
+		return canPlace(placementBlock(side), stack, player, world, x, y, z, side);
+	}
 
-		if (p_77648_7_ == 0) {
-			return false;
-		} else if (!world.getBlock(x, y, z).getMaterial().isSolid()) {
-			return false;
-		} else {
-			if (p_77648_7_ == 1) {
-				++y;
-			}
-
-			if (p_77648_7_ == 2) {
-				--z;
-			}
-
-			if (p_77648_7_ == 3) {
-				++z;
-			}
-
-			if (p_77648_7_ == 4) {
-				--x;
-			}
-
-			if (p_77648_7_ == 5) {
-				++x;
-			}
-
-			if (!player.canPlayerEdit(x, y, z, p_77648_7_, itemStack)) {
-				return false;
-			} else if (!Blocks.standing_sign.canPlaceBlockAt(world, x, y, z)) {
-				return false;
-			} else if (world.isRemote) {
-				return true;
-			} else {
-				Block block;
-				if (p_77648_7_ == 1) {
-					int i1 = MathHelper.floor_double((player.rotationYaw + 180.0F) * 16.0F / 360.0F + 0.5D) & 15;
-					block = field_150939_a; // blockInstance
-					world.setBlock(x, y, z, block, i1, 3);
-				} else {
-					block = ((BlockWoodSign) field_150939_a/*blockInstance*/).getWallSign();
-					world.setBlock(x, y, z, block, p_77648_7_, 3);
-				}
-
-				//Disable the sound for continuity, so it doesn't play when the event-based player would not
-				if (ConfigSounds.fixSilentPlacing)
-					world.playSoundEffect((float) x + 0.5F, (float) y + 0.5F, (float) z + 0.5F, block.stepSound.func_150496_b()/*getPlaceSound*/, (block.stepSound.getVolume() + 1.0F) / 2.0F, block.stepSound.getPitch() * 0.8F);
-
-				--itemStack.stackSize;
-				TileEntityWoodSign tileentitysign = (TileEntityWoodSign) world.getTileEntity(x, y, z);
-
-				if (tileentitysign != null) {
-					if (player instanceof EntityPlayerMP) {
-						tileentitysign.func_145912_a(player);
-						//This is needed because the game crashes whenever we open the sign normally for some reason, so we have to use a packet.
-						//I'd like to get rid of this packet eventually because it feels wrong
-						EtFuturum.networkWrapper.sendTo(new WoodSignOpenMessage(tileentitysign, Block.getIdFromBlock(block)), (EntityPlayerMP) player);
-					}
-				}
-				return true;
-			}
+	private Block placementBlock(int side) {
+		if (field_150939_a instanceof BlockWoodSign) {
+			return side == 1 ? field_150939_a : ((BlockWoodSign) field_150939_a).getWallSign();
 		}
+		return side == 1 ? ModernMapParityBlocks.PALE_OAK_SIGN.get() : ModernMapParityBlocks.PALE_OAK_WALL_SIGN.get();
+	}
+
+	private static boolean canPlace(Block block, ItemStack stack, EntityPlayer player, World world, int x, int y, int z, int side) {
+		if (block == null || stack.stackSize <= 0 || side < 1 || side > 5 || !world.getBlock(x, y, z).getMaterial().isSolid()) return false;
+		ForgeDirection face = ForgeDirection.getOrientation(side);
+		x += face.offsetX;
+		y += face.offsetY;
+		z += face.offsetZ;
+		return y >= 0 && y < world.getHeight() && player.canPlayerEdit(x, y, z, side, stack)
+				&& world.getBlock(x, y, z).isReplaceable(world, x, y, z) && block.canPlaceBlockAt(world, x, y, z);
+	}
+
+	@Override
+	public boolean onItemUse(ItemStack stack, EntityPlayer player, World world, int x, int y, int z, int side,
+			float hitX, float hitY, float hitZ) {
+		return placeSign(placementBlock(side), stack, player, world, x, y, z, side);
+	}
+
+	/** Both the legacy sign items and the newer ItemBlocks publish the final form in one write. */
+	public static boolean placeSign(Block block, ItemStack stack, EntityPlayer player, World world,
+			int x, int y, int z, int side) {
+		if (!canPlace(block, stack, player, world, x, y, z, side)) return false;
+		ForgeDirection face = ForgeDirection.getOrientation(side);
+		x += face.offsetX;
+		y += face.offsetY;
+		z += face.offsetZ;
+		if (world.isRemote) return true;
+
+		int meta = side == 1 ? MathHelper.floor_double((player.rotationYaw + 180.0F) / 22.5F + 0.5D) & 15 : side;
+		if (!world.setBlock(x, y, z, block, meta, 3) || world.getBlock(x, y, z) != block) return false;
+		if (ConfigSounds.fixSilentPlacing || !(block instanceof BlockWoodSign)) {
+			world.playSoundEffect(x + 0.5D, y + 0.5D, z + 0.5D, block.stepSound.func_150496_b(),
+					(block.stepSound.getVolume() + 1.0F) / 2.0F, block.stepSound.getPitch() * 0.8F);
+		}
+		--stack.stackSize;
+		TileEntity tile = world.getTileEntity(x, y, z);
+		if (tile instanceof TileEntityWoodSign && player instanceof EntityPlayerMP && ((EntityPlayerMP) player).playerNetServerHandler != null) {
+			TileEntityWoodSign sign = (TileEntityWoodSign) tile;
+			sign.func_145912_a(player);
+			EtFuturum.networkWrapper.sendTo(new WoodSignOpenMessage(sign, Block.getIdFromBlock(block)), (EntityPlayerMP) player);
+		}
+		return true;
 	}
 }

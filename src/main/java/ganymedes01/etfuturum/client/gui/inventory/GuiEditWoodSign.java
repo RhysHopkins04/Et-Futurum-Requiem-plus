@@ -98,7 +98,7 @@ public class GuiEditWoodSign extends GuiScreen {
         GL11.glPushMatrix();
         try {
             renderingPreview = true;
-            drawPreview(legacy, parity);
+            drawPreview(parity);
         } finally {
             renderingPreview = false;
             tileSign.lineBeingEdited = -1;
@@ -111,23 +111,21 @@ public class GuiEditWoodSign extends GuiScreen {
         return renderingPreview && tileSign == sign;
     }
 
-    private void drawPreview(BlockWoodSign legacy, ModernMapParityBlocks parity) {
+    private void drawPreview(ModernMapParityBlocks parity) {
         GL11.glTranslatef(width / 2, 0.0F, 50.0F);
         float scale = 93.75F;
         GL11.glScalef(-scale, -scale, -scale);
         GL11.glRotatef(180.0F, 0.0F, 1.0F, 0.0F);
 
-        int meta = tileSign.getBlockMetadata();
-        if ((legacy != null && legacy.standing) || tileSign.getBlockType() == Blocks.standing_sign) {
-            GL11.glRotatef(meta * 360 / 16.0F, 0.0F, 1.0F, 0.0F);
-        } else {
-            float yaw = 0.0F;
-            if (parity != null && parity.getStyle() == ModernMapParityBlocks.Style.HANGING_SIGN
-                    && !parity.getRegistryName().endsWith("_wall_hanging_sign")) {
-                if (meta >= 8 && meta <= 11) yaw = wallYaw(2 + meta - 8);
-                else yaw = ((meta >> 1) & 3) * 90.0F;
+        // Ordinary sign previews render in a neutral orientation even if the
+        // server's block change has not reached the client yet.
+        if (parity != null && parity.getStyle() == ModernMapParityBlocks.Style.HANGING_SIGN) {
+            int meta = tileSign.getBlockMetadata();
+            float yaw;
+            if (parity.getRegistryName().endsWith("_wall_hanging_sign")) {
+                yaw = BlockWoodSign.yaw(meta, false);
             } else {
-                yaw = wallYaw(meta);
+                yaw = meta >= 8 && meta <= 11 ? BlockWoodSign.yaw(2 + meta - 8, false) : ((meta >> 1) & 3) * 90.0F;
             }
             GL11.glRotatef(yaw, 0.0F, 1.0F, 0.0F);
         }
@@ -137,12 +135,5 @@ public class GuiEditWoodSign extends GuiScreen {
         tileSign.setEditingBack(editingBack);
         if (updateCounter / 6 % 2 == 0) tileSign.lineBeingEdited = editLine;
         TileEntityRendererDispatcher.instance.renderTileEntityAt(tileSign, -0.5D, -0.75D, -0.5D, 0.0F);
-    }
-
-    private static float wallYaw(int meta) {
-        if (meta == 2) return 180.0F;
-        if (meta == 4) return 90.0F;
-        if (meta == 5) return -90.0F;
-        return 0.0F;
     }
 }
